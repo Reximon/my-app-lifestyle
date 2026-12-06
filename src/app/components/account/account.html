@@ -1,0 +1,56 @@
+@if (email) {
+  <div class="account-chip">
+    <fa-icon [icon]="faUser" class="chip-icon"></fa-icon>
+    <span class="chip-email" [title]="email">{{ email }}</span>
+    <button class="chip-action" type="button" title="Salir" (click)="logout()">
+      <fa-icon [icon]="faRightFromBracket"></fa-icon>
+    </button>
+  </div>
+} @else {
+  <button class="login-button" type="button" (click)="openModal()">
+    <fa-icon [icon]="faArrowRightToBracket"></fa-icon>
+    Entrar
+  </button>
+}
+
+@if (showModal) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <form class="modal" (click)="$event.stopPropagation()" (ngSubmit)="submit()">
+      <h3 class="modal-title">Acceso</h3>
+      <p class="modal-sub">Sincroniza tu app con el homelab</p>
+
+      <label class="field">
+        <span>Email</span>
+        <input
+          type="email"
+          name="email"
+          autocomplete="username"
+          [(ngModel)]="emailInput"
+          placeholder="tu@email"
+        />
+      </label>
+
+      <label class="field">
+        <span>Contraseña</span>
+        <input
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          [(ngModel)]="passwordInput"
+          placeholder="••••••••"
+        />
+      </label>
+
+      @if (error) {
+        <p class="error">{{ error }}</p>
+      }
+
+      <div class="modal-actions">
+        <button class="ghost" type="button" (click)="closeModal()">Cancelar</button>
+        <button class="primary" type="submit" [disabled]="loading">
+          {{ loading ? 'Entrando…' : 'Entrar' }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
