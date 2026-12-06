@@ -1,0 +1,11 @@
+services:
+  lifestyle:
+    build:
+      context: .
+      args:
+        GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    image: reximon/my-app-lifestyle:latest
+    container_name: lifestyle
+    restart: unless-stopped
+    ports:
+      - "8085:80"
