@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
@@ -22,11 +22,12 @@ export class TodoWeek implements OnInit {
   public modalDueDate = '';
   public modalStatus: Task['status'] = 'pendiente';
 
-  constructor(private taskService: TaskService) {}
+  constructor(private taskService: TaskService, private cdr: ChangeDetectorRef) {}
 
   ngOnInit(): void {
     this.taskService.tasks$.subscribe(tasks => {
       this.tasks = tasks.filter(t => t.type === 'tarea');
+      this.cdr.markForCheck();
     });
   }
 
