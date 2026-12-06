@@ -4,8 +4,9 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 ARG GOOGLE_CLIENT_ID=""
+ARG POCKETBASE_URL="https://api.reximon.lab"
 RUN mkdir -p src/environments && \
-    printf "export const environment = { googleClientId: '%s' };\n" "$GOOGLE_CLIENT_ID" > src/environments/environment.ts
+    printf "export const environment = { googleClientId: '%s', pocketbaseUrl: '%s' };\n" "$GOOGLE_CLIENT_ID" "$POCKETBASE_URL" > src/environments/environment.ts
 RUN npm run build
 
 FROM nginx:1.27-alpine

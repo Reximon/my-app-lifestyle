@@ -3,6 +3,8 @@
 Angular 21 standalone, SSR disabled, zoneless mode (`ChangeDetectorRef` for all async updates).
 Dark theme, font: Poppins.
 Git remote: `https://github.com/Reximon/my-app-lifestyle.git`
+Backend: PocketBase 0.42 en `https://api.reximon.lab` (homelab, colecciones `tasks`, `objectives`, `assignments`, `class_notes`, `diagrams`, auth `users`).
+Despliegue: Docker + nginx en `https://lifestyle.reximon.lab` (contenedor `lifestyle`, puerto 8085).
 
 ## Design System (Blanco y Negro)
 - **Background**: `radial-gradient(ellipse at 50% 0%, #121225 0%, #0a0a0a 70%)` fixed
@@ -76,7 +78,7 @@ Git remote: `https://github.com/Reximon/my-app-lifestyle.git`
 - Checkbox para toggle pendiente/completado (tachado)
 - Botón lápiz hover + doble click en título → modal de edición (ámbito, título, descripción, fecha)
 - Botón "Añadir objetivo" abre modal para crear
-- Persistencia propia en localStorage via `ObjectiveService`
+- Persistencia en PocketBase via `ObjectiveService`
 
 ### Assignments (`components/assignments/`)
 - Tabla en main-content: checkbox, Título, Curso, Tipo, Estado, Vence, acciones
@@ -85,7 +87,7 @@ Git remote: `https://github.com/Reximon/my-app-lifestyle.git`
 - Checkbox toggle: pendiente ↔ entregado
 - Botón lápiz + eliminar hover
 - Modal con campos: curso, tipo, título, descripción, fecha, estado
-- Persistencia en localStorage via `AssignmentService`
+- Persistencia en PocketBase via `AssignmentService`
 
 ### ClassNotes (`components/class-notes/`)
 - Notas de clase en main-content
@@ -96,7 +98,7 @@ Git remote: `https://github.com/Reximon/my-app-lifestyle.git`
 
 ### DiagramGallery (`components/diagram-gallery/`)
 - Cuadrícula de thumbnails (auto-fill, min 140px)
-- Subida de imágenes → redimensiona a 800px max via canvas → guarda como base64 en localStorage
+- Subida de imágenes → redimensiona a 800px max via canvas → sube blob a PocketBase (`file`), URLs vía `pb.files.getURL`
 - **Vinculación con topics**: selector de topic al subir, filtro por topic, badge con dot de color en cada card
 - Lightbox modal a tamaño completo con backdrop-filter blur y nombre del topic
 - Nombre editable antes de subir
@@ -112,26 +114,48 @@ Git remote: `https://github.com/Reximon/my-app-lifestyle.git`
 - **Importante**: `SafeResourceUrl` cachead (`cachedEmbedUrl`) para evitar recarga del iframe en cada detección de cambios
 - Default: playlist del usuario
 
+### Account (`components/account/`)
+- Chip en el banner: botón "Entrar" o email + salir
+- Modal login PocketBase (email/password, `ngModel`, `ChangeDetectorRef`)
+- Tras el login dispara la migración localStorage → PocketBase
+
+## Despliegue
+
+- `docker-compose.yml`: `GOOGLE_CLIENT_ID` y `POCKETBASE_URL` como build args (default `https://api.reximon.lab`)
+- El Dockerfile genera `src/environments/environment.ts` (gitignored) en la build
+- Homelab: `~/lifestyle-app`, contenedor `lifestyle` en 8085; NPM hace HTTPS en `lifestyle.reximon.lab` y `api.reximon.lab` (certificados autofirmados en `infra/npm/`)
+
 ## Services
 
 ### TaskService (`services/task.service.ts`)
-- localStorage (`academic-os-task`), BehaviorSubject (`tasks$`)
+- Colección PB `tasks` + realtime, BehaviorSubject (`tasks$`), cache localStorage (`academic-os-task-cache`)
 
 ### ObjectiveService (`services/objective.service.ts`)
-- localStorage (`academic-os-objectives`), BehaviorSubject (`objectives$`)
+- Colección PB `objectives` + realtime, BehaviorSubject (`objectives$`), cache `academic-os-objectives-cache`
 - CRUD: `getObjectives()`, `addObjective()`, `updateObjective()`, `deleteObjective()`
 
 ### AssignmentService (`services/assignment.service.ts`)
-- localStorage (`academic-os-assignments`), BehaviorSubject (`assignments$`)
+- Colección PB `assignments` + realtime, BehaviorSubject (`assignments$`), cache `academic-os-assignments-cache`
 - CRUD: `getAssignments()`, `addAssignment()`, `updateAssignment()`, `deleteAssignment()`
 
 ### ClassNoteService (`services/class-note.service.ts`)
-- localStorage (`academic-os-class-notes`), BehaviorSubject (`classNotes$`)
+- Colección PB `class_notes` + realtime, BehaviorSubject (`classNotes$`), cache `academic-os-class-notes-cache`
 - CRUD: `getNotes()`, `addNote()`, `updateNote()`, `deleteNote()`
 
 ### DiagramService (`services/diagram.service.ts`)
-- localStorage (`academic-os-diagrams`), BehaviorSubject (`diagrams$`)
-- CRUD: `getDiagrams()`, `addDiagram()`, `updateDiagram()`, `deleteDiagram()`
+- Colección PB `diagrams` + realtime (campo `file`, no base64), BehaviorSubject (`diagrams$`), cache `academic-os-diagrams-cache`
+- CRUD: `getDiagrams()`, `addDiagram()` (sube blob), `updateDiagram()`, `deleteDiagram()`, `moveUp()`, `moveDown()`
+
+### RealtimeCollection (`services/realtime-collection.ts`)
+- Clase base: fetch inicial + `subscribe('*')` realtime + cache localStorage (primera pintada / lectura offline)
+- Los servicios mapean records PB ⇄ modelos (fechas `YYYY-MM-DD` ⇄ `YYYY-MM-DD 00:00:00.000Z`)
+
+### PocketBaseService (`services/pocketbase.service.ts`)
+- Cliente único del SDK (`environment.pocketbaseUrl`), auth persistente (`authStore`), `auth$` BehaviorSubject, `login()`/`logout()`
+
+### MigrationService (`services/migration.service.ts`)
+- Migración única localStorage → PocketBase tras el login (flag `academic-os-pb-migrated`)
+- Usa `legacyId` para idempotencia y remapea `diagram.topicId`
 
 ### GoogleCalendar (`services/google-calendar.ts`)
 - GIS `google.accounts.oauth2`, scopes: calendar + userinfo.email
