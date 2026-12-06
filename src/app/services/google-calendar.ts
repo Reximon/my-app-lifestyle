@@ -18,6 +18,10 @@ export class GoogleCalendar {
   private tokenClient: any = null;
 
   constructor() {
+    if (!environment.googleClientId) {
+      return;
+    }
+
     const checkGoogle = () => {
       if (typeof google !== 'undefined' && google.accounts?.oauth2) {
         this.initTokenClient();
