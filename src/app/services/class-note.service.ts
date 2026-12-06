@@ -1,47 +1,54 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { ClassNote } from '../../models/class-note.model';
+import { PocketBaseService } from './pocketbase.service';
+import { RealtimeCollection } from './realtime-collection';
 
 @Injectable({ providedIn: 'root' })
-export class ClassNoteService {
-  private readonly STORAGE_KEY = 'academic-os-class-notes';
-  private classNotes: ClassNote[] = [];
+export class ClassNoteService extends RealtimeCollection<ClassNote> {
   public readonly classNotes$ = new BehaviorSubject<ClassNote[]>([]);
 
-  constructor() {
-    this.load();
-  }
-
-  private load(): void {
-    const raw = localStorage.getItem(this.STORAGE_KEY);
-    this.classNotes = raw ? JSON.parse(raw) : [];
-    this.classNotes$.next(this.classNotes);
-  }
-
-  private save(): void {
-    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.classNotes));
-    this.classNotes$.next(this.classNotes);
+  constructor(pbService: PocketBaseService) {
+    super(pbService.pb, 'class_notes', 'academic-os-class-notes-cache');
+    this.changes$.subscribe((items) => this.classNotes$.next(items));
+    this.classNotes$.next(this.getItems());
+    pbService.auth$.subscribe((ok) => {
+      if (ok) void this.start();
+    });
   }
 
   getNotes(): ClassNote[] {
-    return this.classNotes;
+    return this.getItems();
   }
 
   addNote(c: ClassNote): void {
-    this.classNotes.push(c);
-    this.save();
+    void this.create(c);
   }
 
   updateNote(id: string, changes: Partial<ClassNote>): void {
-    const idx = this.classNotes.findIndex(n => n.id === id);
-    if (idx !== -1) {
-      this.classNotes[idx] = { ...this.classNotes[idx], ...changes };
-      this.save();
-    }
+    void this.patch(id, changes);
   }
 
   deleteNote(id: string): void {
-    this.classNotes = this.classNotes.filter(n => n.id !== id);
-    this.save();
+    void this.remove(id);
+  }
+
+  protected toModel(r: any): ClassNote {
+    return {
+      id: r.id,
+      course: r.course || '',
+      title: r.title,
+      content: r.content || '',
+      createdAt: String(r.created || '').replace(' ', 'T'),
+      updatedAt: r.updated ? String(r.updated).replace(' ', 'T') : undefined,
+    };
+  }
+
+  protected toRecord(m: Partial<ClassNote>): Record<string, unknown> {
+    const rec: Record<string, unknown> = {};
+    if (m.course !== undefined) rec['course'] = m.course;
+    if (m.title !== undefined) rec['title'] = m.title;
+    if (m.content !== undefined) rec['content'] = m.content;
+    return rec;
   }
 }

@@ -1,47 +1,59 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { Assignment } from '../../models/assignment.model';
+import { PocketBaseService } from './pocketbase.service';
+import { RealtimeCollection } from './realtime-collection';
 
 @Injectable({ providedIn: 'root' })
-export class AssignmentService {
-  private readonly STORAGE_KEY = 'academic-os-assignments';
-  private assignments: Assignment[] = [];
+export class AssignmentService extends RealtimeCollection<Assignment> {
   public readonly assignments$ = new BehaviorSubject<Assignment[]>([]);
 
-  constructor() {
-    this.load();
-  }
-
-  private load(): void {
-    const raw = localStorage.getItem(this.STORAGE_KEY);
-    this.assignments = raw ? JSON.parse(raw) : [];
-    this.assignments$.next(this.assignments);
-  }
-
-  private save(): void {
-    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.assignments));
-    this.assignments$.next(this.assignments);
+  constructor(pbService: PocketBaseService) {
+    super(pbService.pb, 'assignments', 'academic-os-assignments-cache');
+    this.changes$.subscribe((items) => this.assignments$.next(items));
+    this.assignments$.next(this.getItems());
+    pbService.auth$.subscribe((ok) => {
+      if (ok) void this.start();
+    });
   }
 
   getAssignments(): Assignment[] {
-    return this.assignments;
+    return this.getItems();
   }
 
   addAssignment(a: Assignment): void {
-    this.assignments.push(a);
-    this.save();
+    void this.create(a);
   }
 
   updateAssignment(id: string, changes: Partial<Assignment>): void {
-    const idx = this.assignments.findIndex(a => a.id === id);
-    if (idx !== -1) {
-      this.assignments[idx] = { ...this.assignments[idx], ...changes };
-      this.save();
-    }
+    void this.patch(id, changes);
   }
 
   deleteAssignment(id: string): void {
-    this.assignments = this.assignments.filter(a => a.id !== id);
-    this.save();
+    void this.remove(id);
+  }
+
+  protected toModel(r: any): Assignment {
+    return {
+      id: r.id,
+      title: r.title,
+      course: r.course || '',
+      type: r.type,
+      status: r.status,
+      dueDate: r.dueDate ? String(r.dueDate).slice(0, 10) : undefined,
+      description: r.description || undefined,
+      createdAt: String(r.created || '').replace(' ', 'T'),
+    };
+  }
+
+  protected toRecord(m: Partial<Assignment>): Record<string, unknown> {
+    const rec: Record<string, unknown> = {};
+    if (m.title !== undefined) rec['title'] = m.title;
+    if (m.course !== undefined) rec['course'] = m.course;
+    if (m.type !== undefined) rec['type'] = m.type;
+    if (m.status !== undefined) rec['status'] = m.status;
+    if (m.dueDate !== undefined) rec['dueDate'] = m.dueDate ? `${m.dueDate} 00:00:00.000Z` : '';
+    if (m.description !== undefined) rec['description'] = m.description ?? '';
+    return rec;
   }
 }
